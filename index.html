@@ -272,7 +272,8 @@ td.r,th.r{text-align:right}
 
 <script>
 (function(){
-const TYPES=["Forklift","Air compressor","Truck","Trailer","Loader / skid steer","Generator","Crane / hoist","Mower","Other"];
+const TYPES=["Forklift","Golf cart","Tugger","Air compressor","Truck","Trailer","Loader / skid steer","Generator","Crane / hoist","Mower","Other"];
+function allTypes(cur){const out=[];const add=t=>{t=String(t||"").trim();if(t&&!out.some(x=>x.toLowerCase()===t.toLowerCase()))out.push(t)};TYPES.filter(t=>t!=="Other").forEach(add);(S.units||[]).forEach(x=>add(x.type));add(cur);add("Other");return out}
 const KINDS=["Repair","Service","Inspection"];
 const S={units:[],records:[],employees:[],checks:[],me:"",pendingWO:null,wo:{view:"open"},tab:"fleet",canWrite:true,db:null,dl:null,loaded:{u:false,r:false},status:"loading",
   hist:{q:"",unit:"all",kind:"all"},rep:{range:"ytd",unit:"all",from:"",to:""}};
@@ -989,7 +990,7 @@ function unitForm(id){
   const ex=id?unitById(id):null;const u=ex||{type:"Forklift",meterType:"Hours",status:"Running"};
   openSheet(ex?`Edit ${h(ex.unit)}`:"Add unit",`
     <div class="g2"><div class="f"><label for="uNum">Unit number</label><input type="text" id="uNum" value="${h(u.unit||"")}" placeholder="e.g. FL-07"></div>
-      <div class="f"><label for="uType">Equipment type</label><select id="uType">${TYPES.map(t=>`<option ${u.type===t?"selected":""}>${t}</option>`).join("")}</select></div></div>
+      <div class="f"><label for="uType">Equipment type</label><select id="uType">${allTypes(u.type).map(t=>`<option value="${h(t)}" ${String(u.type||"").trim().toLowerCase()===t.toLowerCase()?"selected":""}>${h(t)}</option>`).join("")}<option value="__new">+ Add new type…</option></select><input type="text" id="uTypeNew" placeholder="New type, e.g. Scissor lift" style="display:none;margin-top:6px"></div></div>
     <div class="f"><label for="uName">Description</label><input type="text" id="uName" value="${h(u.name||"")}" placeholder="e.g. 5,000 lb LP forklift, Bay 2"></div>
     <div class="g3"><div class="f"><label for="uMake">Make</label><input type="text" id="uMake" value="${h(u.make||"")}"></div>
       <div class="f"><label for="uModel">Model</label><input type="text" id="uModel" value="${h(u.model||"")}"></div>
@@ -1007,12 +1008,14 @@ function unitForm(id){
       let status=u.status||"Running";
       sc.querySelectorAll("#uStat button").forEach(b=>b.onclick=()=>{status=b.dataset.s;sc.querySelectorAll("#uStat button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
       setTimeout(()=>$("#uNum").focus(),50);
+      $("#uType").onchange=()=>{const n=$("#uType").value==="__new";$("#uTypeNew").style.display=n?"block":"none";if(n)$("#uTypeNew").focus()};
       const del=$("#uDel");if(del){let armed=false;del.onclick=async()=>{if(!armed){armed=true;del.textContent="Tap again to remove";return}
         del.disabled=true;try{await S.db.collection("units").doc(ex.id).delete();closeSheet();toast(`${ex.unit} removed. Its job history stays in reports.`)}catch(e){$("#uErr").textContent=errMsg(e);del.disabled=false}}}
       $("#uSave").onclick=async()=>{
         const num=$("#uNum").value.trim();if(!num){$("#uErr").textContent="Give the unit a number or name, like FL-07.";$("#uNum").focus();return}
         if(S.units.some(x=>x.unit.toLowerCase()===num.toLowerCase()&&(!ex||x.id!==ex.id))){$("#uErr").textContent=`${num} is already in the fleet.`;return}
-        const data={unit:num,type:$("#uType").value,name:$("#uName").value.trim(),make:$("#uMake").value.trim(),model:$("#uModel").value.trim(),year:$("#uYear").value.trim(),
+        let type=$("#uType").value;if(type==="__new"){type=$("#uTypeNew").value.trim();if(!type){$("#uErr").textContent="Type the new equipment type, like Scissor lift.";$("#uTypeNew").focus();return}const m=allTypes().find(t=>t.toLowerCase()===type.toLowerCase());if(m)type=m}
+        const data={unit:num,type,name:$("#uName").value.trim(),make:$("#uMake").value.trim(),model:$("#uModel").value.trim(),year:$("#uYear").value.trim(),
           serial:$("#uSer").value.trim(),meterType:$("#uMT").value,meter:numv($("#uM").value)||null,pmMeter:numv($("#uPM").value)||null,pmDays:numv($("#uPD").value)||null,
           status,notes:$("#uNotes").value.trim(),createdAt:ex?ex.createdAt:new Date().toISOString()};
         const btn=$("#uSave");btn.disabled=true;btn.textContent="Saving…";
